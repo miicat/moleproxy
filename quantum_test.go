@@ -9,7 +9,6 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -220,24 +219,27 @@ func TestQuantumResistanceConfig(t *testing.T) {
 	const confText = `[Interface]
 PrivateKey = LAr1aNSNF9d0MjwUgAVC4020T0N/E5NUtqVv5EnsSz0=
 Address = %s
-QuantumResistance = %s
+%s
 
 [Peer]
 PublicKey = e8LKAc+f9xEzq9Ar7+MfKRrs+gZ/4yzvpRJLRJ/VJ1w=
 %s`
 	for _, tc := range []struct {
-		name, mode, address, peer, wantError string
+		name, setting, address, peer string
+		want                         bool
+		wantError                    string
 	}{
-		{"enabled", "true", "10.64.1.2/32", "Endpoint = 127.0.0.1:51820", ""},
-		{"disabled", "false", "fd00::2/128", "", ""},
-		{"invalid flag", "yes-please", "10.64.1.2/32", "", "invalid QuantumResistance"},
-		{"IPv6 only", "true", "fd00::2/128", "Endpoint = 127.0.0.1:51820", "requires an IPv4 Address"},
-		{"missing endpoint", "true", "10.64.1.2/32", "", "requires exactly one Mullvad peer with an Endpoint"},
-		{"multiple peers", "true", "10.64.1.2/32", "Endpoint = 127.0.0.1:51820\n[Peer]\nPublicKey = e8LKAc+f9xEzq9Ar7+MfKRrs+gZ/4yzvpRJLRJ/VJ1w=", "requires exactly one Mullvad peer"},
+		{"enabled by default", "", "10.64.1.2/32", "Endpoint = 127.0.0.1:51820", true, ""},
+		{"explicitly enabled", "QuantumResistance = true", "10.64.1.2/32", "Endpoint = 127.0.0.1:51820", true, ""},
+		{"disabled", "QuantumResistance = false", "fd00::2/128", "", false, ""},
+		{"invalid flag", "QuantumResistance = yes-please", "10.64.1.2/32", "", false, "invalid QuantumResistance"},
+		{"IPv6 only", "", "fd00::2/128", "Endpoint = 127.0.0.1:51820", false, "requires an IPv4 Address"},
+		{"missing endpoint", "", "10.64.1.2/32", "", false, "requires exactly one Mullvad peer with an Endpoint"},
+		{"multiple peers", "", "10.64.1.2/32", "Endpoint = 127.0.0.1:51820\n[Peer]\nPublicKey = e8LKAc+f9xEzq9Ar7+MfKRrs+gZ/4yzvpRJLRJ/VJ1w=", false, "requires exactly one Mullvad peer"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "moleproxy.conf")
-			if err := os.WriteFile(path, fmt.Appendf(nil, confText, tc.address, tc.mode, tc.peer), 0600); err != nil {
+			if err := os.WriteFile(path, fmt.Appendf(nil, confText, tc.address, tc.setting, tc.peer), 0600); err != nil {
 				t.Fatal(err)
 			}
 			conf, err := ParseConfig(path)
@@ -247,9 +249,11 @@ PublicKey = e8LKAc+f9xEzq9Ar7+MfKRrs+gZ/4yzvpRJLRJ/VJ1w=
 				}
 				return
 			}
-			want, _ := strconv.ParseBool(tc.mode)
-			if err != nil || conf.Device.QuantumResistance != want {
-				t.Fatalf("expected QuantumResistance=%s, got %v", tc.mode, err)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if conf.Device.QuantumResistance != tc.want {
+				t.Fatalf("QuantumResistance = %t, want %t", conf.Device.QuantumResistance, tc.want)
 			}
 		})
 	}

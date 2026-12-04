@@ -1,14 +1,17 @@
 export GO ?= go
 export CGO_ENABLED = 0
 
-VERSION := $(shell git describe --always --tags --match 'v*' --dirty 2>/dev/null || echo dev)
+MOLEPROXY_LDFLAGS := -s -w
+ifdef VERSION
+MOLEPROXY_LDFLAGS += -X 'main.version=${VERSION}'
+endif
 
 .PHONY: all
 all: moleproxy
 
 .PHONY: moleproxy
 moleproxy:
-	${GO} build -trimpath -ldflags "-s -w -X 'main.version=${VERSION}'" ./cmd/moleproxy
+	${GO} build -trimpath -ldflags "${MOLEPROXY_LDFLAGS}" ./cmd/moleproxy
 
 .PHONY: clean
 clean:

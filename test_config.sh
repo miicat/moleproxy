@@ -10,6 +10,7 @@ cat >test.conf <<EOL
 Address = $internal_ip/32
 PrivateKey = $privatekey
 DNS = 8.8.8.8
+QuantumResistance = false
 
 [Peer]
 PublicKey = $server_pubkey

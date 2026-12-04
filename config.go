@@ -293,7 +293,7 @@ func ParseInterface(cfg *ini.File, device *DeviceConfig) error {
 	}
 	device.DNS = dns
 
-	quantumResistance, err := parseBoolKey(section, "QuantumResistance")
+	quantumResistance, err := parseBoolKey(section, "QuantumResistance", true)
 	if err != nil {
 		return fmt.Errorf("invalid QuantumResistance: %w", err)
 	}
@@ -468,11 +468,11 @@ func parseRegexList(section *ini.Section, keyName string) ([]*regexp.Regexp, err
 	return patterns, nil
 }
 
-// parseBoolKey reads an optional boolean key, defaulting to false when absent.
-func parseBoolKey(section *ini.Section, keyName string) (bool, error) {
+// parseBoolKey reads an optional boolean key and uses defaultValue when absent.
+func parseBoolKey(section *ini.Section, keyName string, defaultValue bool) (bool, error) {
 	key, err := section.GetKey(keyName)
 	if err != nil {
-		return false, nil
+		return defaultValue, nil
 	}
 	return key.Bool()
 }
@@ -498,7 +498,7 @@ func parseSocks5Config(section *ini.Section) (RoutineSpawner, error) {
 	}
 	config.TunnelDomains = tunnelDomains
 
-	logDomains, err := parseBoolKey(section, "LogDomains")
+	logDomains, err := parseBoolKey(section, "LogDomains", false)
 	if err != nil {
 		return nil, err
 	}
@@ -522,7 +522,7 @@ func parseSNIConfig(section *ini.Section) (RoutineSpawner, error) {
 	}
 	config.TunnelDomains = tunnelDomains
 
-	logDomains, err := parseBoolKey(section, "LogDomains")
+	logDomains, err := parseBoolKey(section, "LogDomains", false)
 	if err != nil {
 		return nil, err
 	}
@@ -558,7 +558,7 @@ func parseHTTPConfig(section *ini.Section) (RoutineSpawner, error) {
 	}
 	config.TunnelDomains = tunnelDomains
 
-	logDomains, err := parseBoolKey(section, "LogDomains")
+	logDomains, err := parseBoolKey(section, "LogDomains", false)
 	if err != nil {
 		return nil, err
 	}

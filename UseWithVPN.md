@@ -1,6 +1,6 @@
 # Using moleproxy with Firefox and macOS
 
-Use a WireGuard configuration from your own server or VPN provider. The examples below use a Proton VPN configuration. For Mullvad VPN, see [how to enable post-quantum tunnels](README.md#mullvad-post-quantum-tunnels) before setting up the proxy.
+Use a WireGuard configuration from your own server or VPN provider. The examples below use a Proton VPN configuration. Set `QuantumResistance = false` in `[Interface]` of that WireGuard configuration to use standard WireGuard. For Mullvad VPN, see [Mullvad post-quantum tunnels](README.md#mullvad-post-quantum-tunnels).
 
 ## Set up separate SOCKS5 proxies for Firefox
 

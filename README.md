@@ -29,6 +29,8 @@ moleproxy -n -c /path/to/moleproxy.conf
 
 Use `-n` to validate the configuration. Without `-c`, moleproxy looks for `/etc/moleproxy/moleproxy.conf` and then `$HOME/.config/moleproxy.conf`. It also checks the previous Wireproxy defaults, `/etc/wireproxy/wireproxy.conf` and `$HOME/.config/wireproxy.conf`, after the new paths. Existing Wireproxy configuration files can also be passed directly with `-c`.
 
+For standard WireGuard, set `QuantumResistance = false` in `[Interface]`. If you use `WGConfig`, set it in the referenced WireGuard file.
+
 See the [systemd guide](systemd/README.md), [FreeBSD rc.d guide](rc.d/README.md), and [Firefox and macOS startup guide](UseWithVPN.md).
 
 ### Docker
@@ -45,9 +47,9 @@ For this example, set the container's `[Socks5]` section to `BindAddress = 0.0.0
 
 ## Mullvad post-quantum tunnels
 
-1. Download a Mullvad WireGuard configuration for a relay. The configuration needs exactly one `[Peer]` with an `Endpoint` and at least one IPv4 `Address` in `[Interface]`.
-2. Add `QuantumResistance = true` to `[Interface]` in that configuration. If `WGConfig` points to a separate file, set it in the referenced file.
-3. Add a proxy listener and start moleproxy. This example uses a `mullvad.conf` file next to `moleproxy.conf`.
+Mullvad post-quantum negotiation is enabled by default. Leave `QuantumResistance` unset in `[Interface]` to use the default.
+
+Download a Mullvad WireGuard configuration for a relay and save it as `mullvad.conf` next to `moleproxy.conf`. The WireGuard configuration needs exactly one `[Peer]` with an `Endpoint` and at least one IPv4 `Address` in `[Interface]`. Put the following in `moleproxy.conf` and run `moleproxy -c moleproxy.conf`.
 
 ```ini
 WGConfig = mullvad.conf
@@ -56,11 +58,11 @@ WGConfig = mullvad.conf
 BindAddress = 127.0.0.1:25344
 ```
 
-Post-quantum mode is opt-in in standard builds. It uses a temporary WireGuard tunnel to reach Mullvad's registration service and negotiates a preshared key using Classic McEliece 460896f Round 3 and ML-KEM-1024. The proxy listeners start after a handshake with the new ephemeral WireGuard key and negotiated preshared key. If handshakes stop for about three minutes, moleproxy takes the data tunnel down and retries registration with fresh keys. The data tunnel requires post-quantum negotiation during both startup and recovery.
+Post-quantum mode uses a temporary WireGuard tunnel to reach Mullvad's registration service and negotiates a preshared key using Classic McEliece 460896f Round 3 and ML-KEM-1024. The proxy listeners start after a handshake with the new ephemeral WireGuard key and negotiated preshared key. If handshakes stop for about three minutes, moleproxy takes the data tunnel down and retries registration with fresh keys. The data tunnel requires post-quantum negotiation during both startup and recovery.
 
 When `DNS` is omitted, post-quantum mode uses Mullvad's in-tunnel DNS at `10.64.0.1`. Explicit `TunnelDomains` rules still govern which destinations use the host network. See [Mullvad's WireGuard guide](https://mullvad.net/en/help/quantum-resistant-tunnels-with-wireguard) for background on relay support.
 
-To build a macOS ARM64 executable that always requires Mullvad post-quantum negotiation, run the following from the source checkout. The linker setting enables it even when the configuration omits `QuantumResistance` or sets it to `false`.
+To build a macOS ARM64 executable that always requires Mullvad post-quantum negotiation, run the following from the source checkout. The linker setting also requires negotiation when the configuration sets `QuantumResistance = false`.
 
 ```bash
 GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o moleproxy \
@@ -69,6 +71,8 @@ GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o moleproxy \
 ```
 
 ## Sample configuration
+
+This example uses standard WireGuard for a self-hosted peer.
 
 ```ini
 # The [Interface] and [Peer] configurations follow the same semantics and meaning
@@ -81,7 +85,7 @@ Address = 10.200.200.2/32 # The subnet should be /32 and /128 for IPv4 and v6 re
 PrivateKey = uCTIK+56CPyCvwJxmU5dBfuyJvPuSXAq1FzHdnIxe1Q=
 # PrivateKey = $MY_WIREGUARD_PRIVATE_KEY # Alternatively, reference environment variables
 DNS = 10.200.200.1
-# QuantumResistance = true # Enable with a Mullvad WireGuard configuration
+QuantumResistance = false
 
 [Peer]
 PublicKey = QP+A67Z2UBrMgvNIdHv8gPel5URWNLS4B3ZQ2hQIZlg=
@@ -190,6 +194,7 @@ Standard WireGuard configurations can use multiple peers. Set `AllowedIPs` on ea
 [Interface]
 Address = 10.254.254.40/32
 PrivateKey = XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX=
+QuantumResistance = false
 
 [Peer]
 Endpoint = 192.168.0.204:51820
@@ -234,6 +239,7 @@ You can also configure moleproxy to accept connections from peers:
 ```ini
 [Interface]
 ListenPort = 5400
+QuantumResistance = false
 ...
 
 [Peer]
@@ -260,6 +266,7 @@ For example:
 PrivateKey = censored
 Address = 10.2.0.2/32
 DNS = 10.2.0.1
+QuantumResistance = false
 CheckAlive = 1.1.1.1, 3.3.3.3
 CheckAliveInterval = 3
 
@@ -290,6 +297,7 @@ And for:
 PrivateKey = censored
 Address = 10.2.0.2/32
 DNS = 10.2.0.1
+QuantumResistance = false
 CheckAlive = 1.1.1.1
 ```
 

@@ -31,7 +31,7 @@ var defaultConfigPaths = []string{
 	os.Getenv("HOME") + "/.config/wireproxy.conf",
 }
 
-var version = "dev"
+var version = "1.1.0"
 
 func panicIfError(err error) {
 	if err != nil {
