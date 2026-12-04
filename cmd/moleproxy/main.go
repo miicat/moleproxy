@@ -15,7 +15,7 @@ import (
 	"github.com/landlock-lsm/go-landlock/landlock"
 
 	"github.com/akamensky/argparse"
-	"github.com/windtf/wireproxy"
+	"github.com/miicat/moleproxy"
 	"golang.zx2c4.com/wireguard/device"
 	"suah.dev/protect"
 )
@@ -23,13 +23,15 @@ import (
 // an argument to denote that this process was spawned by -d
 const daemonProcess = "daemon-process"
 
-// default paths for wireproxy config file
-var default_config_paths = []string{
+var defaultConfigPaths = []string{
+	"/etc/moleproxy/moleproxy.conf",
+	os.Getenv("HOME") + "/.config/moleproxy.conf",
+	// Look for existing Wireproxy configs after the new paths.
 	"/etc/wireproxy/wireproxy.conf",
 	os.Getenv("HOME") + "/.config/wireproxy.conf",
 }
 
-var version = "1.0.8-dev"
+var version = "dev"
 
 func panicIfError(err error) {
 	if err != nil {
@@ -60,7 +62,7 @@ func executablePath() string {
 
 // check if default config file paths exist
 func configFilePath() (string, bool) {
-	for _, path := range default_config_paths {
+	for _, path := range defaultConfigPaths {
 		if _, err := os.Stat(path); err == nil {
 			return path, true
 		}
@@ -69,10 +71,10 @@ func configFilePath() (string, bool) {
 }
 
 // get the file paths for TLS cert and key from the config
-func tlsFilePaths(routines []wireproxy.RoutineSpawner) []string {
+func tlsFilePaths(routines []moleproxy.RoutineSpawner) []string {
 	var paths []string
 	for _, routine := range routines {
-		http, ok := routine.(*wireproxy.HTTPConfig)
+		http, ok := routine.(*moleproxy.HTTPConfig)
 		if !ok {
 			continue
 		}
@@ -163,7 +165,7 @@ func extractPort(addr string) uint16 {
 	return uint16(port)
 }
 
-func lockNetwork(sections []wireproxy.RoutineSpawner, infoAddr *string) {
+func lockNetwork(sections []moleproxy.RoutineSpawner, infoAddr *string) {
 	var rules []landlock.Rule
 	if infoAddr != nil && *infoAddr != "" {
 		rules = append(rules, landlock.BindTCP(extractPort(*infoAddr)))
@@ -171,15 +173,15 @@ func lockNetwork(sections []wireproxy.RoutineSpawner, infoAddr *string) {
 
 	for _, section := range sections {
 		switch section := section.(type) {
-		case *wireproxy.TCPServerTunnelConfig:
+		case *moleproxy.TCPServerTunnelConfig:
 			rules = append(rules, landlock.ConnectTCP(extractPort(section.Target)))
-		case *wireproxy.HTTPConfig:
+		case *moleproxy.HTTPConfig:
 			rules = append(rules, landlock.BindTCP(extractPort(section.BindAddress)))
-		case *wireproxy.TCPClientTunnelConfig:
+		case *moleproxy.TCPClientTunnelConfig:
 			rules = append(rules, landlock.BindTCP(uint16(section.BindAddress.Port)))
-		case *wireproxy.Socks5Config:
+		case *moleproxy.Socks5Config:
 			rules = append(rules, landlock.BindTCP(extractPort(section.BindAddress)))
-		case *wireproxy.SNIConfig:
+		case *moleproxy.SNIConfig:
 			rules = append(rules, landlock.BindTCP(extractPort(section.BindAddress)))
 		}
 	}
@@ -207,11 +209,11 @@ func main() {
 		args = []string{args[0]}
 		args = append(args, os.Args[2:]...)
 	}
-	parser := argparse.NewParser("wireproxy", "Userspace wireguard client for proxying")
+	parser := argparse.NewParser("moleproxy", "Userspace WireGuard client for proxying")
 
 	config := parser.String("c", "config", &argparse.Options{Help: "Path of configuration file"})
 	silent := parser.Flag("s", "silent", &argparse.Options{Help: "Silent mode"})
-	daemon := parser.Flag("d", "daemon", &argparse.Options{Help: "Make wireproxy run in background"})
+	daemon := parser.Flag("d", "daemon", &argparse.Options{Help: "Make moleproxy run in background"})
 	info := parser.String("i", "info", &argparse.Options{Help: "Specify the address and port for exposing health status"})
 	printVerison := parser.Flag("v", "version", &argparse.Options{Help: "Print version"})
 	configTest := parser.Flag("n", "configtest", &argparse.Options{Help: "Configtest mode. Only check the configuration file for validity."})
@@ -223,7 +225,7 @@ func main() {
 	}
 
 	if *printVerison {
-		fmt.Printf("wireproxy, version %s\n", version)
+		fmt.Printf("moleproxy, version %s\n", version)
 		return
 	}
 
@@ -240,7 +242,7 @@ func main() {
 		lock("read-config")
 	}
 
-	conf, err := wireproxy.ParseConfig(*config)
+	conf, err := moleproxy.ParseConfig(*config)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -279,7 +281,7 @@ func main() {
 
 	lock("ready", tlsFilePaths(conf.Routines)...)
 
-	tun, err := wireproxy.StartWireguardContext(ctx, conf, logLevel)
+	tun, err := moleproxy.StartWireguardContext(ctx, conf, logLevel)
 	if err != nil {
 		log.Fatal(err)
 	}

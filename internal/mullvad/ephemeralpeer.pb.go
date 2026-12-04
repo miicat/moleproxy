@@ -285,7 +285,7 @@ const file_internal_mullvad_ephemeralpeer_proto_rawDesc = "" +
 	"\x15PostQuantumResponseV1\x12 \n" +
 	"\vciphertexts\x18\x01 \x03(\fR\vciphertexts2p\n" +
 	"\rEphemeralPeer\x12_\n" +
-	"\x0eRegisterPeerV1\x12%.ephemeralpeer.EphemeralPeerRequestV1\x1a&.ephemeralpeer.EphemeralPeerResponseV1B.Z,github.com/windtf/wireproxy/internal/mullvadb\x06proto3"
+	"\x0eRegisterPeerV1\x12%.ephemeralpeer.EphemeralPeerRequestV1\x1a&.ephemeralpeer.EphemeralPeerResponseV1B.Z,github.com/miicat/moleproxy/internal/mullvadb\x06proto3"
 
 var (
 	file_internal_mullvad_ephemeralpeer_proto_rawDescOnce sync.Once

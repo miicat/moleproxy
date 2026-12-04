@@ -1,4 +1,4 @@
-package wireproxy
+package moleproxy
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/windtf/wireproxy/internal/mullvad"
+	"github.com/miicat/moleproxy/internal/mullvad"
 	"golang.zx2c4.com/wireguard/device"
 )
 

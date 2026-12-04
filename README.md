@@ -1,107 +1,74 @@
-# wireproxy
+# moleproxy
 
-[![ISC licensed](https://img.shields.io/badge/license-ISC-blue)](./LICENSE)
-[![Build status](https://github.com/octeep/wireproxy/actions/workflows/build.yml/badge.svg)](https://github.com/octeep/wireproxy/actions)
-[![Documentation](https://img.shields.io/badge/godoc-wireproxy-blue)](https://pkg.go.dev/github.com/octeep/wireproxy)
+[![Build status](https://github.com/miicat/moleproxy/actions/workflows/build.yml/badge.svg)](https://github.com/miicat/moleproxy/actions/workflows/build.yml)
+[![ISC license](https://img.shields.io/badge/license-ISC-blue)](./LICENSE)
 
-A wireguard client that exposes itself as a socks5/http proxy or tunnels.
+**moleproxy** is an unofficial fork of [Wireproxy](https://github.com/windtf/wireproxy) that adds post-quantum WireGuard key exchange for Mullvad VPN. It runs in userspace and exposes SOCKS5, HTTP CONNECT, and transparent TLS (SNI) proxies, plus TCP and UDP forwarding. You can route selected applications through WireGuard without creating a system network interface or requiring root for the tunnel.
 
-# What is this
+moleproxy is an independent project with no affiliation with, endorsement from, or maintenance by Mullvad VPN AB.
 
-`wireproxy` is a completely userspace application that connects to a wireguard peer,
-and exposes a socks5/http proxy or tunnels on the machine. This can be useful if you need
-to connect to certain sites via a wireguard peer, but can't be bothered to setup a new network
-interface for whatever reasons.
+## Build and install
 
-# Why you might want this
-
-- You simply want to use wireguard as a way to proxy some traffic.
-- You don't want root permission just to change wireguard settings.
-
-Currently, I'm running wireproxy connected to a wireguard server in another country,
-and configured my browser to use wireproxy for certain sites. It's pretty useful since
-wireproxy is completely isolated from my network interfaces, and I don't need root to configure
-anything.
-
-Users who want something similar but for Amnezia VPN can use [this fork](https://github.com/artem-russkikh/wireproxy-awg)
-of wireproxy by [@artem-russkikh](https://github.com/artem-russkikh).
-
-# Feature
-
-- TCP static routing for client and server
-- SOCKS5/HTTP proxy (currently only CONNECT is supported)
-- Transparent TLS ([SNI](https://en.wikipedia.org/wiki/Server_Name_Indication)) proxy
-
-# TODO
-
-- UDP Support in SOCKS5
-- UDP static routing
-
-# Usage
+Build with Go 1.26 or newer from a source checkout.
 
 ```bash
-./wireproxy [-c path to config]
-```
-
-```bash
-usage: wireproxy [-h|--help] [-c|--config "<value>"] [-s|--silent]
-                 [-d|--daemon] [-i|--info "<value>"] [-v|--version]
-                 [-n|--configtest]
-
-                 Userspace wireguard client for proxying
-
-Arguments:
-
-  -h  --help        Print help information
-  -c  --config      Path of configuration file
-                    Default paths: /etc/wireproxy/wireproxy.conf, $HOME/.config/wireproxy.conf
-  -s  --silent      Silent mode
-  -d  --daemon      Make wireproxy run in background
-  -i  --info        Specify the address and port for exposing health status
-  -v  --version     Print version
-  -n  --configtest  Configtest mode. Only check the configuration file for
-                    validity.
-```
-
-# Build instruction
-
-```bash
-git clone https://github.com/octeep/wireproxy
-cd wireproxy
+git clone https://github.com/miicat/moleproxy.git
+cd moleproxy
 make
+./moleproxy --help
 ```
 
-# Install
+To install the command into your Go binary directory, run `go install ./cmd/moleproxy` from the checkout. The build uses a module replacement for Mullvad's CIRCL fork, which provides the Classic McEliece variant used by its relay protocol.
 
-Run this from the source checkout to include Mullvad support.
+## Usage
 
 ```bash
-go install ./cmd/wireproxy
+moleproxy -c /path/to/moleproxy.conf
+moleproxy -n -c /path/to/moleproxy.conf
 ```
 
-The build pins Mullvad's BSD-licensed CIRCL fork for Classic McEliece Round 3. Go requires a source checkout to apply this module replacement.
+Use `-n` to validate the configuration. Without `-c`, moleproxy looks for `/etc/moleproxy/moleproxy.conf` and then `$HOME/.config/moleproxy.conf`. It also checks the previous Wireproxy defaults, `/etc/wireproxy/wireproxy.conf` and `$HOME/.config/wireproxy.conf`, after the new paths. Existing Wireproxy configuration files can also be passed directly with `-c`.
 
-# Use with VPN
+See the [systemd guide](systemd/README.md), [FreeBSD rc.d guide](rc.d/README.md), and [Firefox and macOS startup guide](UseWithVPN.md).
 
-Instructions for using wireproxy with Firefox container tabs and auto-start on MacOS can be found [here](/UseWithVPN.md).
+### Docker
+
+Build the image from the same checkout. Replace `/path/to/config` with the directory containing `moleproxy.conf`. The process in the container needs read access to that file and any files it references.
+
+```bash
+docker build -t moleproxy .
+docker run --rm -p 127.0.0.1:25344:25344 \
+  -v "/path/to/config:/etc/moleproxy:ro" moleproxy
+```
+
+For this example, set the container's `[Socks5]` section to `BindAddress = 0.0.0.0:25344` so Docker can forward the published port. Use container paths for referenced files, or place the WireGuard file alongside `moleproxy.conf` and specify its filename with `WGConfig`.
 
 ## Mullvad post-quantum tunnels
 
-Add `QuantumResistance = true` to `[Interface]` in a Mullvad WireGuard configuration. If you use `WGConfig`, add it to `[Interface]` in the referenced file. The configuration needs one Mullvad `[Peer]` with an `Endpoint` and an IPv4 `Address` in `[Interface]`. DNS defaults to Mullvad's `10.64.0.1` inside the tunnel when `DNS` is omitted.
+1. Download a Mullvad WireGuard configuration for a relay. The configuration needs exactly one `[Peer]` with an `Endpoint` and at least one IPv4 `Address` in `[Interface]`.
+2. Add `QuantumResistance = true` to `[Interface]` in that configuration. If `WGConfig` points to a separate file, set it in the referenced file.
+3. Add a proxy listener and start moleproxy. This example uses a `mullvad.conf` file next to `moleproxy.conf`.
 
-Wireproxy negotiates Classic McEliece 460896 Round 3 and ML-KEM-1024 through a temporary userspace tunnel to Mullvad's registration service. It starts serving only after the new ephemeral WireGuard key and negotiated preshared key complete a handshake. Every start registers a fresh peer. If WireGuard stops completing handshakes for approximately three minutes, Wireproxy takes the data tunnel down and retries registration with fresh keys. Tunnel traffic resumes only over the post-quantum peer. Explicit `TunnelDomains` rules still control which connections use the host network.
+```ini
+WGConfig = mullvad.conf
 
-See [Mullvad's WireGuard guide](https://mullvad.net/en/help/quantum-resistant-tunnels-with-wireguard) for details about its relay support.
-
-To build a macOS ARM64 executable that always requires Mullvad post-quantum negotiation, run this from the source checkout. The build enables it for every configuration, including configurations that omit `QuantumResistance` or set it to `false`.
-
-```bash
-GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath \
-  -ldflags '-s -w -X github.com/windtf/wireproxy.requireQuantumResistance=true' \
-  ./cmd/wireproxy
+[Socks5]
+BindAddress = 127.0.0.1:25344
 ```
 
-# Sample config file
+Post-quantum mode is opt-in in standard builds. It uses a temporary WireGuard tunnel to reach Mullvad's registration service and negotiates a preshared key using Classic McEliece 460896f Round 3 and ML-KEM-1024. The proxy listeners start after a handshake with the new ephemeral WireGuard key and negotiated preshared key. If handshakes stop for about three minutes, moleproxy takes the data tunnel down and retries registration with fresh keys. The data tunnel requires post-quantum negotiation during both startup and recovery.
+
+When `DNS` is omitted, post-quantum mode uses Mullvad's in-tunnel DNS at `10.64.0.1`. Explicit `TunnelDomains` rules still govern which destinations use the host network. See [Mullvad's WireGuard guide](https://mullvad.net/en/help/quantum-resistant-tunnels-with-wireguard) for background on relay support.
+
+To build a macOS ARM64 executable that always requires Mullvad post-quantum negotiation, run the following from the source checkout. The linker setting enables it even when the configuration omits `QuantumResistance` or sets it to `false`.
+
+```bash
+GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -o moleproxy \
+  -ldflags '-s -w -X github.com/miicat/moleproxy.requireQuantumResistance=true' \
+  ./cmd/moleproxy
+```
+
+## Sample configuration
 
 ```ini
 # The [Interface] and [Peer] configurations follow the same semantics and meaning
@@ -114,6 +81,7 @@ Address = 10.200.200.2/32 # The subnet should be /32 and /128 for IPv4 and v6 re
 PrivateKey = uCTIK+56CPyCvwJxmU5dBfuyJvPuSXAq1FzHdnIxe1Q=
 # PrivateKey = $MY_WIREGUARD_PRIVATE_KEY # Alternatively, reference environment variables
 DNS = 10.200.200.1
+# QuantumResistance = true # Enable with a Mullvad WireGuard configuration
 
 [Peer]
 PublicKey = QP+A67Z2UBrMgvNIdHv8gPel5URWNLS4B3ZQ2hQIZlg=
@@ -137,11 +105,11 @@ Target = play.cubecraft.net:25565
 ListenPort = 3422
 Target = localhost:25545
 
-# STDIOTunnel is a tunnel connecting the standard input and output of the wireproxy
+# STDIOTunnel is a tunnel connecting the standard input and output of the moleproxy
 # process to the specified TCP target via wireguard.
-# This is especially useful to use wireproxy as a ProxyCommand parameter in openssh
+# This is especially useful to use moleproxy as a ProxyCommand parameter in openssh
 # For example:
-#    ssh -o ProxyCommand='wireproxy -c myconfig.conf' ssh.myserver.net
+#    ssh -o ProxyCommand='moleproxy -c myconfig.conf' ssh.myserver.net
 # Flow:
 # Piped command -->(wireguard)--> ssh.myserver.net:22
 [STDIOTunnel]
@@ -200,7 +168,7 @@ BindAddress = 0.0.0.0:443
 ```
 
 Alternatively, if you already have a wireguard config, you can import it in the
-wireproxy config file like this:
+moleproxy config file like this:
 
 ```ini
 WGConfig = <path to the wireguard config>
@@ -216,8 +184,7 @@ WGConfig = <path to the wireguard config>
 ...
 ```
 
-Having multiple peers is also supported. `AllowedIPs` would need to be specified
-such that wireproxy would know which peer to forward to.
+Standard WireGuard configurations can use multiple peers. Set `AllowedIPs` on each peer to tell moleproxy where to forward traffic.
 
 ```ini
 [Interface]
@@ -262,7 +229,7 @@ InactivityTimeout = 30 # If its set to 0, it will never timeout
 ResolveStrategy = auto 
 ```
 
-Wireproxy can also allow peers to connect to it:
+You can also configure moleproxy to accept connections from peers:
 
 ```ini
 [Interface]
@@ -275,9 +242,9 @@ AllowedIPs = 10.254.254.100/32
 # Note there is no Endpoint defined here.
 ```
 
-# Health endpoint
+## Health endpoint
 
-Wireproxy supports exposing a health endpoint for monitoring purposes.
+moleproxy supports exposing a health endpoint for monitoring purposes.
 The argument `--info/-i` specifies an address and port (e.g. `localhost:9080`), which exposes a HTTP server that provides health status metric of the server.
 
 Currently two endpoints are implemented:
@@ -340,3 +307,7 @@ CheckAlive = 1.1.1.1
 If nothing is set for `CheckAlive`, an empty JSON object with 200 will be the response.
 
 The peer which the ICMP ping packet is routed to depends on the `AllowedIPs` set for each peers.
+
+## License and attribution
+
+moleproxy is based on Wireproxy and retains its [ISC license and copyright notice](LICENSE). See [third-party notices](NOTICE.txt) for the Mullvad protocol source and CIRCL license notices.

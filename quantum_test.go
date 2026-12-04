@@ -1,4 +1,4 @@
-package wireproxy
+package moleproxy
 
 import (
 	"context"
@@ -17,7 +17,7 @@ import (
 	"github.com/cloudflare/circl/kem"
 	"github.com/cloudflare/circl/kem/mceliece/mceliece460896"
 	"github.com/cloudflare/circl/kem/mlkem/mlkem1024"
-	"github.com/windtf/wireproxy/internal/mullvad"
+	"github.com/miicat/moleproxy/internal/mullvad"
 	"golang.zx2c4.com/wireguard/device"
 	"golang.zx2c4.com/wireguard/tun/netstack"
 	"google.golang.org/grpc"
@@ -236,7 +236,7 @@ PublicKey = e8LKAc+f9xEzq9Ar7+MfKRrs+gZ/4yzvpRJLRJ/VJ1w=
 		{"multiple peers", "true", "10.64.1.2/32", "Endpoint = 127.0.0.1:51820\n[Peer]\nPublicKey = e8LKAc+f9xEzq9Ar7+MfKRrs+gZ/4yzvpRJLRJ/VJ1w=", "requires exactly one Mullvad peer"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "wireproxy.conf")
+			path := filepath.Join(t.TempDir(), "moleproxy.conf")
 			if err := os.WriteFile(path, fmt.Appendf(nil, confText, tc.address, tc.mode, tc.peer), 0600); err != nil {
 				t.Fatal(err)
 			}

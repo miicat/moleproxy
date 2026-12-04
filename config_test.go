@@ -1,4 +1,4 @@
-package wireproxy
+package moleproxy
 
 import (
 	"github.com/go-ini/ini"

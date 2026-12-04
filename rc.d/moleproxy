@@ -1,0 +1,30 @@
+#!/bin/sh
+#
+# PROVIDE: moleproxy
+# REQUIRE: DAEMON
+# KEYWORD: nojail
+#
+
+#
+# Add the following lines to /etc/rc.conf to enable moleproxy:
+#
+# moleproxy_enable="YES"
+#
+
+. /etc/rc.subr
+
+name=moleproxy
+rcvar=moleproxy_enable
+
+load_rc_config $name
+procname="/usr/local/bin/moleproxy"
+
+moleproxy_enable=${moleproxy_enable:-"NO"}
+
+moleproxy_bin=/usr/local/bin/moleproxy
+moleproxy_conf=/usr/local/etc/moleproxy.conf
+
+command=${moleproxy_bin}
+command_args="-s -d -c ${moleproxy_conf}"
+
+run_rc_command "$1"

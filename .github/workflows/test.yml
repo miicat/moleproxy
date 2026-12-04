@@ -10,7 +10,7 @@ on:
 
 jobs:
   test:
-    name: Test wireproxy
+    name: Test moleproxy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,16 +18,16 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: "1.26"
+      - name: Run Go tests
+        run: go test ./...
       - name: Install dependencies
         run: sudo apt install wireguard curl
-      - name: Building wireproxy
-        run: |
-          git tag dev
-          make
+      - name: Building moleproxy
+        run: make
       - name: Generate test config
         run: ./test_config.sh
-      - name: Start wireproxy
-        run: ./wireproxy -c test.conf & sleep 1
+      - name: Start moleproxy
+        run: ./moleproxy -c test.conf & sleep 1
       - name: Test socks5
         run: curl --proxy socks5://localhost:64423 http://zx2c4.com/ip | grep -q "demo.wireguard.com"
       - name: Test http

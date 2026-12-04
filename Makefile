@@ -1,15 +1,15 @@
 export GO ?= go
 export CGO_ENABLED = 0
 
-TAG := $(shell git describe --always --tags $(git rev-list --tags --max-count=1) --match v*)
+VERSION := $(shell git describe --always --tags --match 'v*' --dirty 2>/dev/null || echo dev)
 
 .PHONY: all
-all: wireproxy
+all: moleproxy
 
-.PHONY: wireproxy
-wireproxy:
-	${GO} build -trimpath -ldflags "-s -w -X 'main.version=${TAG}'" ./cmd/wireproxy
+.PHONY: moleproxy
+moleproxy:
+	${GO} build -trimpath -ldflags "-s -w -X 'main.version=${VERSION}'" ./cmd/moleproxy
 
 .PHONY: clean
 clean:
-	${RM} wireproxy
+	${RM} moleproxy

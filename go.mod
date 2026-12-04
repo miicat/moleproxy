@@ -1,4 +1,4 @@
-module github.com/windtf/wireproxy
+module github.com/miicat/moleproxy
 
 go 1.26.0
 

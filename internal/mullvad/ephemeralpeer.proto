@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package ephemeralpeer;
 
-option go_package = "github.com/windtf/wireproxy/internal/mullvad";
+option go_package = "github.com/miicat/moleproxy/internal/mullvad";
 
 // Post-quantum fields of Mullvad's ephemeral-peer V1 protocol.
 // https://github.com/mullvad/mullvadvpn-app/blob/main/talpid-tunnel-config-client/proto/ephemeralpeer.proto

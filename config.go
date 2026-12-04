@@ -1,4 +1,4 @@
-package wireproxy
+package moleproxy
 
 import (
 	"encoding/base64"
@@ -655,7 +655,7 @@ func ParseConfig(path string) (*Configuration, error) {
 		wgPath := wgConf.String()
 		// A bare filename (no path separators) is resolved relative to the
 		// directory of the parent config file, so the wg config can sit
-		// alongside the wireproxy config without needing a full path.
+		// alongside the moleproxy config without needing a full path.
 		if filepath.Base(wgPath) == wgPath {
 			wgPath = filepath.Join(filepath.Dir(path), wgPath)
 		}

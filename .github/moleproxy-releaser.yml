@@ -1,12 +1,10 @@
-project_name: Build wireproxy
-before:
-  hooks:
-    - go mod tidy -v
+version: 2
+project_name: moleproxy
 builds:
   - env:
       - CGO_ENABLED=0
     ldflags:
-      - -s -w -X main.version={{.Version}} -X main.arch={{.Arch}}
+      - -s -w -X main.version={{.Version}}
     goos:
       - linux
       - windows
@@ -27,19 +25,19 @@ builds:
         goarch: arm
       - goos: windows
         goarch: arm64
-    main: ./cmd/wireproxy/
-    binary: wireproxy
+    main: ./cmd/moleproxy/
+    binary: moleproxy
 universal_binaries:
-  - name_template: "wireproxy"
+  - name_template: "moleproxy"
     replace: false
 checksum:
   name_template: "checksums.txt"
-snapshot:
-  name_template: "wireproxy"
 archives:
-  - name_template: "wireproxy_{{ .Os }}_{{ .Arch }}"
+  - name_template: "moleproxy_{{ .Os }}_{{ .Arch }}"
     files:
-      - none*
+      - LICENSE
+      - NOTICE.txt
+      - README.md
 changelog:
   sort: asc
   filters:

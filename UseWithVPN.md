@@ -1,34 +1,14 @@
-# Getting a Wireguard Server
+# Using moleproxy with Firefox and macOS
 
-You can create your own wireguard server using a host service like DigitalOcean,
-or you can get a VPN service that provides WireGuard configs.
+Use a WireGuard configuration from your own server or VPN provider. The examples below use a Proton VPN configuration. For Mullvad VPN, see [how to enable post-quantum tunnels](README.md#mullvad-post-quantum-tunnels) before setting up the proxy.
 
-I recommend ProtonVPN, because it is highly secure and has a great WireGuard
-config generator.
+## Set up separate SOCKS5 proxies for Firefox
 
-Simply go to <https://account.protonvpn.com/downloads> and scroll down to the
-wireguard section to generate your configs, then paste into the appropriate
-section below.
+Create a directory for your configs and startup scripts. The examples use `/Users/jonny/vpntabs`. For each VPN profile, save the WireGuard configuration as a separate file such as `ProtonUS.adblock.server.conf`. Then create a moleproxy configuration and startup script such as `ProtonUS.adblock.conf` and `ProtonUS.adblock.sh`.
 
-# Simple Setup for multiple SOCKS configs for firefox
+### Configuration file
 
-Create a folder for your configs and startup scripts. Can be the same place as
-this code. That path you will use below. For reference this text uses
-`/Users/jonny/vpntabs`
-
-For each VPN you want to run, you will download your wireguard config and name
-it appropriately (e.g. `ProtonUS.adblock.server.conf`) and then create two new
-files from those below with similar names (e.g. `ProtonUS.adblock.conf` and
-`ProtonUS.adblock.sh`)
-
-You will also create a launch script, the reference below is only for macOS. The
-naming should also be similar (e.g.
-`/Users/jonny/Library/LaunchAgents/com.ProtonUS.adblock.plist`)
-
-## Config File
-
-Make sure you use a unique port for every separate server
-I recommend you set proxy authentication, you can use the same user/pass for all
+Use a unique port for each proxy. Set `Username` and `Password` if you want to enable proxy authentication.
 
 ```ini
 # Link to the Downloaded config
@@ -45,26 +25,20 @@ BindAddress = 127.0.0.1:25344 # Update the port here for each new server
 #Password = ...
 ```
 
-## Startup Script File
+### Startup script
 
-This is a bash script to facilitate startup, not strictly essential, but adds
-ease.
-Note, you MUST update the first path to wherever you installed this code to.
-Make sure you use the path for the config file above, not the one you downloaded
-from e.g. protonvpn.
+Set the executable path to where you built or installed moleproxy. Pass the proxy configuration you created above to `-c`.
 
 ```bash
 #!/bin/bash
-/Users/jonny/wireproxy/wireproxy -c /Users/jonny/vpntabs/ProtonUS.adblock.conf
+exec /Users/jonny/moleproxy/moleproxy -c /Users/jonny/vpntabs/ProtonUS.adblock.conf
 ```
 
-## MacOS LaunchAgent
+Make the script executable with `chmod +x ~/vpntabs/ProtonUS.adblock.sh`.
 
-To make it run every time you start your computer, you can create a launch agent
-in `$HOME/Library/LaunchAgents`. Name reference above.
+### macOS LaunchAgent
 
-That file should contain the following, the label should be the same as the file
-name and the paths should be set correctly:
+To run it when you sign in, create `$HOME/Library/LaunchAgents/com.ProtonUS.adblock.plist`. Set `Label` to match the filename without `.plist` and set `Program` to the absolute path of your script.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -83,14 +57,12 @@ name and the paths should be set correctly:
 </plist>
 ```
 
-To enable it, run
-`launchctl load ~/Library/LaunchAgents/com.ProtonUS.adblock.plist` and
-`launchtl start ~/Library/LaunchAgents/com.PortonUS.adblock.plist`
+Load the agent for your login session. `RunAtLoad` starts the proxy when you load it.
 
-# Firefox Setup
+```bash
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.ProtonUS.adblock.plist"
+```
 
-You will need to enable the Multi Account Container Tabs extension and a proxy extension, I
-recommend Sideberry, but Container Proxy also works.
+## Firefox setup
 
-Create a container to be dedicated to this VPN, and then add the IP, port,
-username, and password from above.
+Create a Firefox container for the VPN. In your container proxy extension, select SOCKS5 and enter the listener address and port from your moleproxy configuration, plus the credentials if you enabled authentication.

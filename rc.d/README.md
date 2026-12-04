@@ -1,21 +1,15 @@
-# Running wireproxy with rc.d
+# Running moleproxy with FreeBSD rc.d
 
-If you're on a rc.d-based distro, you'll most likely want to run Wireproxy as a systemd unit.
+The sample [rc.d script](moleproxy) runs `/usr/local/bin/moleproxy` with `/usr/local/etc/moleproxy.conf`. Edit `procname`, `moleproxy_bin`, and `moleproxy_conf` in the script if you use different paths.
 
-The provided systemd unit assumes you have the wireproxy executable installed on `/bin/wireproxy` and a configuration file stored at `/etc/wireproxy.conf`. These paths can be customized by editing the unit file.
+From a source checkout, build and install moleproxy. Replace `/path/to/moleproxy.conf` with the path to your configuration.
 
-# Setting up the unit
-
-1. Copy the `wireproxy` file from this directory to `/usr/local/etc/rc.d`.
-
-2. If necessary, customize the unit.
-   Edit the parts with `procname`, `command`, `wireproxy_conf`  to point to the executable and the configuration file.
-
-4. Add the following lines to `/etc/rc.conf` to enable wireproxy
-   `wireproxy_enable="YES"`
-
-5. Start wireproxy service and check status
-   ```
-   sudo service wireproxy start
-   sudo service wireproxy status
-   ```
+```bash
+CGO_ENABLED=0 go build -o moleproxy ./cmd/moleproxy
+sudo install -m 755 moleproxy /usr/local/bin/moleproxy
+sudo install -m 600 /path/to/moleproxy.conf /usr/local/etc/moleproxy.conf
+sudo install -m 755 rc.d/moleproxy /usr/local/etc/rc.d/moleproxy
+sudo sysrc moleproxy_enable=YES
+sudo service moleproxy start
+sudo service moleproxy status
+```
