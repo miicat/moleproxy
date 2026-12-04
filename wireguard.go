@@ -2,6 +2,7 @@ package wireproxy
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"sync"
 
@@ -61,27 +62,40 @@ func CreateIPCRequest(conf *DeviceConfig) (*DeviceSetting, error) {
 
 // StartWireguard creates a tun interface on netstack given a configuration
 func StartWireguard(conf *Configuration, logLevel int) (*VirtualTun, error) {
+	return StartWireguardContext(context.Background(), conf, logLevel)
+}
+
+// StartWireguardContext starts a tunnel and uses ctx to cancel post-quantum negotiation and recovery.
+func StartWireguardContext(ctx context.Context, conf *Configuration, logLevel int) (*VirtualTun, error) {
 	deviceConf := conf.Device
-	setting, err := CreateIPCRequest(deviceConf)
-	if err != nil {
+	if err := validateQuantumResistance(deviceConf); err != nil {
 		return nil, err
+	}
+	logger := device.NewLogger(logLevel, "")
+	activeConf := deviceConf
+	if deviceConf.QuantumResistance {
+		var err error
+		activeConf, err = negotiateQuantumTunnel(ctx, deviceConf, logger)
+		if err != nil {
+			return nil, err
+		}
 	}
 
-	tun, tnet, err := netstack.CreateNetTUN(setting.DeviceAddr, setting.DNS, setting.MTU)
+	setting, err := CreateIPCRequest(activeConf)
 	if err != nil {
 		return nil, err
 	}
-	dev := device.NewDevice(tun, conn.NewDefaultBind(), device.NewLogger(logLevel, ""))
-	err = dev.IpcSet(setting.IpcRequest)
+	dev, tnet, err := startWireguardDevice(setting, logger)
 	if err != nil {
-		dev.Close()
 		return nil, err
 	}
-
-	err = dev.Up()
-	if err != nil {
-		dev.Close()
-		return nil, err
+	if deviceConf.QuantumResistance {
+		handshake, err := waitForQuantumHandshake(ctx, dev, deviceConf.Peers[0].PublicKey)
+		if err != nil {
+			dev.Close()
+			return nil, err
+		}
+		go maintainQuantumTunnel(ctx, deviceConf, dev, logger, handshake)
 	}
 
 	hasV4 := false
@@ -111,4 +125,21 @@ func StartWireguard(conf *Configuration, logLevel int) (*VirtualTun, error) {
 		PingRecord:     make(map[string]uint64),
 		PingRecordLock: new(sync.Mutex),
 	}, nil
+}
+
+func startWireguardDevice(setting *DeviceSetting, logger *device.Logger) (*device.Device, *netstack.Net, error) {
+	tun, tnet, err := netstack.CreateNetTUN(setting.DeviceAddr, setting.DNS, setting.MTU)
+	if err != nil {
+		return nil, nil, err
+	}
+	dev := device.NewDevice(tun, conn.NewDefaultBind(), logger)
+	if err := dev.IpcSet(setting.IpcRequest); err != nil {
+		dev.Close()
+		return nil, nil, err
+	}
+	if err := dev.Up(); err != nil {
+		dev.Close()
+		return nil, nil, err
+	}
+	return dev, tnet, nil
 }

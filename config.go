@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -14,6 +15,9 @@ import (
 
 	"net/netip"
 )
+
+// Set requireQuantumResistance to "true" at link time to require Mullvad post-quantum tunnels.
+var requireQuantumResistance = "false"
 
 type PeerConfig struct {
 	PublicKey    string
@@ -31,6 +35,7 @@ type DeviceConfig struct {
 	DNS                []netip.Addr
 	MTU                int
 	ListenPort         *int
+	QuantumResistance  bool
 	CheckAlive         []netip.Addr
 	CheckAliveInterval int
 }
@@ -287,6 +292,12 @@ func ParseInterface(cfg *ini.File, device *DeviceConfig) error {
 		return err
 	}
 	device.DNS = dns
+
+	quantumResistance, err := parseBoolKey(section, "QuantumResistance")
+	if err != nil {
+		return fmt.Errorf("invalid QuantumResistance: %w", err)
+	}
+	device.QuantumResistance = quantumResistance || requireQuantumResistance == "true"
 
 	if sectionKey, err := section.GetKey("MTU"); err == nil {
 		value, err := sectionKey.Int()
@@ -661,6 +672,9 @@ func ParseConfig(path string) (*Configuration, error) {
 
 	err = ParsePeers(wgCfg, &device.Peers)
 	if err != nil {
+		return nil, err
+	}
+	if err := validateQuantumResistance(device); err != nil {
 		return nil, err
 	}
 

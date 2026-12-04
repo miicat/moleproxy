@@ -73,13 +73,33 @@ make
 
 # Install
 
+Run this from the source checkout to include Mullvad support.
+
 ```bash
-go install github.com/windtf/wireproxy/cmd/wireproxy@v1.1.2 # or @latest
+go install ./cmd/wireproxy
 ```
+
+The build pins Mullvad's BSD-licensed CIRCL fork for Classic McEliece Round 3. Go requires a source checkout to apply this module replacement.
 
 # Use with VPN
 
 Instructions for using wireproxy with Firefox container tabs and auto-start on MacOS can be found [here](/UseWithVPN.md).
+
+## Mullvad post-quantum tunnels
+
+Add `QuantumResistance = true` to `[Interface]` in a Mullvad WireGuard configuration. If you use `WGConfig`, add it to `[Interface]` in the referenced file. The configuration needs one Mullvad `[Peer]` with an `Endpoint` and an IPv4 `Address` in `[Interface]`. DNS defaults to Mullvad's `10.64.0.1` inside the tunnel when `DNS` is omitted.
+
+Wireproxy negotiates Classic McEliece 460896 Round 3 and ML-KEM-1024 through a temporary userspace tunnel to Mullvad's registration service. It starts serving only after the new ephemeral WireGuard key and negotiated preshared key complete a handshake. Every start registers a fresh peer. If WireGuard stops completing handshakes for approximately three minutes, Wireproxy takes the data tunnel down and retries registration with fresh keys. Tunnel traffic resumes only over the post-quantum peer. Explicit `TunnelDomains` rules still control which connections use the host network.
+
+See [Mullvad's WireGuard guide](https://mullvad.net/en/help/quantum-resistant-tunnels-with-wireguard) for details about its relay support.
+
+To build a macOS ARM64 executable that always requires Mullvad post-quantum negotiation, run this from the source checkout. The build enables it for every configuration, including configurations that omit `QuantumResistance` or set it to `false`.
+
+```bash
+GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build -trimpath \
+  -ldflags '-s -w -X github.com/windtf/wireproxy.requireQuantumResistance=true' \
+  ./cmd/wireproxy
+```
 
 # Sample config file
 

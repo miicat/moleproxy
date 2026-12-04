@@ -1,0 +1,34 @@
+syntax = "proto3";
+
+package ephemeralpeer;
+
+option go_package = "github.com/windtf/wireproxy/internal/mullvad";
+
+// Post-quantum fields of Mullvad's ephemeral-peer V1 protocol.
+// https://github.com/mullvad/mullvadvpn-app/blob/main/talpid-tunnel-config-client/proto/ephemeralpeer.proto
+service EphemeralPeer {
+  rpc RegisterPeerV1(EphemeralPeerRequestV1) returns (EphemeralPeerResponseV1);
+}
+
+message EphemeralPeerRequestV1 {
+  bytes wg_parent_pubkey = 1;
+  bytes wg_ephemeral_peer_pubkey = 2;
+  PostQuantumRequestV1 post_quantum = 3;
+}
+
+message EphemeralPeerResponseV1 {
+  PostQuantumResponseV1 post_quantum = 1;
+}
+
+message PostQuantumRequestV1 {
+  repeated KemPubkeyV1 kem_pubkeys = 1;
+}
+
+message KemPubkeyV1 {
+  string algorithm_name = 1;
+  bytes key_data = 2;
+}
+
+message PostQuantumResponseV1 {
+  repeated bytes ciphertexts = 1;
+}

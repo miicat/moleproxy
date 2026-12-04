@@ -279,10 +279,11 @@ func main() {
 
 	lock("ready", tlsFilePaths(conf.Routines)...)
 
-	tun, err := wireproxy.StartWireguard(conf, logLevel)
+	tun, err := wireproxy.StartWireguardContext(ctx, conf, logLevel)
 	if err != nil {
 		log.Fatal(err)
 	}
+	defer tun.Dev.Close()
 
 	for _, spawner := range conf.Routines {
 		go spawner.SpawnRoutine(tun)
