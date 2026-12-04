@@ -67,7 +67,7 @@ func RegisterPeer(ctx context.Context, dial func(context.Context) (net.Conn, err
 	if err != nil {
 		return psk, err
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 
 	resp, err := NewEphemeralPeerClient(client).RegisterPeerV1(ctx, req, grpc.MaxCallRecvMsgSize(4096))
 	if err != nil {
@@ -75,7 +75,7 @@ func RegisterPeer(ctx context.Context, dial func(context.Context) (net.Conn, err
 	}
 	ciphertexts := resp.GetPostQuantum().GetCiphertexts()
 	if len(ciphertexts) != len(kems) {
-		return psk, errors.New("Mullvad returned an incomplete post-quantum response")
+		return psk, errors.New("incomplete post-quantum response from Mullvad")
 	}
 
 	// Mullvad returns the ciphertexts in the same order as the request and XORs the two shared secrets.
@@ -90,7 +90,7 @@ func RegisterPeer(ctx context.Context, dial func(context.Context) (net.Conn, err
 		clear(secret)
 	}
 	if psk == [32]byte{} {
-		return psk, errors.New("Mullvad negotiated a zero preshared key")
+		return psk, errors.New("negotiated a zero preshared key with Mullvad")
 	}
 	return psk, nil
 }

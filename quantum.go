@@ -106,7 +106,7 @@ func quantumPeer(dev *device.Device, publicKey string) (*device.Peer, error) {
 	}
 	peer := dev.LookupPeer(key)
 	if peer == nil {
-		return nil, errors.New("Mullvad peer is missing from the WireGuard device")
+		return nil, errors.New("missing Mullvad peer in the WireGuard device")
 	}
 	return peer, nil
 }
@@ -121,7 +121,7 @@ func quantumHandshake(dev *device.Device) (int64, error) {
 			return strconv.ParseInt(value, 10, 64)
 		}
 	}
-	return 0, errors.New("Mullvad peer handshake status is unavailable")
+	return 0, errors.New("unavailable handshake status for Mullvad peer")
 }
 
 func waitForQuantumHandshake(ctx context.Context, dev *device.Device, publicKey string) (int64, error) {
